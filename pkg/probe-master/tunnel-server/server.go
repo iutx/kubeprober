@@ -4,13 +4,12 @@
 // you may not use this file except in compliance with the License.
 // You may obtain a copy of the License at
 //
-//     http://www.apache.org/licenses/LICENSE-2.0
+//	http://www.apache.org/licenses/LICENSE-2.0
 //
 // Unless required by applicable law or agreed to in writing, software
 // distributed under the License is distributed on an "AS IS" BASIS,
 // See the License for the specific language governing permissions and
 // limitations under the License.
-
 package server
 
 import (
@@ -29,14 +28,13 @@ import (
 	"strings"
 	"time"
 
-	erda_api "github.com/erda-project/erda/apistructs"
 	"github.com/gorilla/mux"
 	influxdb2 "github.com/influxdata/influxdb-client-go/v2"
 	influxdb2api "github.com/influxdata/influxdb-client-go/v2/api"
 	"github.com/pkg/errors"
 	"github.com/rancher/remotedialer"
 	"github.com/sirupsen/logrus"
-	"gopkg.in/yaml.v2"
+	"go.yaml.in/yaml/v3"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -44,6 +42,7 @@ import (
 	"k8s.io/klog"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
+	erda_api "github.com/erda-project/erda/apistructs"
 	kubeproberv1 "github.com/erda-project/kubeprober/apis/v1"
 	"github.com/erda-project/kubeprober/apistructs"
 	"github.com/erda-project/kubeprober/pkg/probe-master/alert/dingding"
@@ -342,7 +341,6 @@ func Start(ctx context.Context, cfg *Config, influxdbConfig *apistructs.Influxdb
 		json.NewEncoder(rw).Encode([]string{"NODECOUNT"})
 	})
 
-	httphandler.NewAggregator(ctx)
 	router.HandleFunc("/api/k8s/clusters/{clusterName}", func(rw http.ResponseWriter,
 		req *http.Request) {
 		httphandler.ClusterConsole(rw, req)
@@ -441,9 +439,34 @@ func handlePrometheusBypass(cfg *Config, remoteServer *remotedialer.Server) func
 			return
 		}
 
-		targetURL := fmt.Sprintf("http://%s", path)
+		targetURL := path
+		if !strings.HasPrefix(path, "http://") && !strings.HasPrefix(path, "https://") {
+			// Priority: explicit query param > forwarded proto header > http fallback
+			scheme := r.URL.Query().Get("scheme")
+			if scheme == "" {
+				scheme = r.Header.Get("X-Forwarded-Proto")
+			}
+			if scheme == "" {
+				scheme = "http"
+			}
+			if scheme != "http" && scheme != "https" {
+				err := errors.New(fmt.Sprintf("unsupported scheme %s, only http/https are allowed", scheme))
+				logrus.Errorf(err.Error())
+				http.Error(w, err.Error(), http.StatusBadRequest)
+				return
+			}
+			targetURL = fmt.Sprintf("%s://%s", scheme, path)
+		}
 
-		req, err := http.NewRequest(r.Method, targetURL, r.Body)
+		u, err := url.Parse(targetURL)
+		if err != nil || u.Scheme == "" || u.Host == "" {
+			err = errors.Wrap(err, fmt.Sprintf("invalid target url %s", targetURL))
+			logrus.Errorf(err.Error())
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+
+		req, err := http.NewRequest(r.Method, u.String(), r.Body)
 		if err != nil {
 			err = errors.Wrap(err, fmt.Sprintf("create request for %v", targetURL))
 			logrus.Errorf(err.Error())

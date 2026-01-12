@@ -1,12 +1,11 @@
-# syntax = docker/dockerfile:1.2
+# syntax = m.daocloud.io/docker.io/docker/dockerfile:1.2
 
 # Build the manager binary
-FROM golang:1.16 as builder
+FROM registry.erda.cloud/erda-x/golang:1.24 AS builder
 
 ARG APP
 WORKDIR /workspace
 ENV APP=${APP}
-ENV GOPROXY=https://goproxy.cn,direct
 
 COPY . /workspace
 # Build
@@ -15,11 +14,11 @@ RUN --mount=type=cache,target=/root/.cache/go-build \
     CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -mod readonly -a  -o ${APP} ./cmd/${APP}/${APP}.go
 
 #FROM centos:7
-FROM kubeprober/alpine:v3.9
+FROM registry.erda.cloud/erda-x/debian-bookworm:12
 
 ARG ARCH=amd64
 ARG APP
-ENV KUBECTL_VERSION v1.19.7
+ENV KUBECTL_VERSION v1.34.3
 ENV APP=${APP}
 ENV LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/usr/local/lib:/usr/local/lib64:/lib:/lib64
 

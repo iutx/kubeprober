@@ -14,10 +14,13 @@
 package v1
 
 import (
+	"context"
+
 	"k8s.io/apimachinery/pkg/runtime"
 	ctrl "sigs.k8s.io/controller-runtime"
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
 	"sigs.k8s.io/controller-runtime/pkg/webhook"
+	"sigs.k8s.io/controller-runtime/pkg/webhook/admission"
 )
 
 var clusterlog = logf.Log.WithName("cluster-resource")
@@ -30,33 +33,34 @@ func (c *Cluster) SetupWebhookWithManager(mgr ctrl.Manager) error {
 
 //+kubebuilder:webhook:path=/mutate-kubeprober-erda-cloud-v1-cluster,mutating=true,failurePolicy=fail,sideEffects=None,groups=kubeprober.erda.cloud,resources=clusters,verbs=create;update,versions=v1,name=cluster.probe.kubeprober.erda.cloud,admissionReviewVersions={v1,v1beta1}
 
-var _ webhook.Defaulter = &Cluster{}
+var _ webhook.CustomDefaulter = &Cluster{}
 
 // Default implements webhook.Defaulter so a webhook will be registered for the type
-func (c *Cluster) Default() {
+func (c *Cluster) Default(ctx context.Context, obj runtime.Object) error {
 	// TODO(user): fill in your defaulting logic.
+	return nil
 }
 
 //+kubebuilder:webhook:verbs=create;update;delete,path=/validate-kubeprober-erda-cloud-v1-cluster,mutating=false,failurePolicy=fail,sideEffects=None,groups=kubeprober.erda.cloud,resources=clusters,versions=v1,name=cluster.probe.kubeprober.erda.cloud,admissionReviewVersions={v1,v1beta1}
 
-var _ webhook.Validator = &Cluster{}
+var _ admission.CustomValidator = &Cluster{}
 
 // ValidateCreate implements webhook.Validator so a webhook will be registered for the type
-func (c *Cluster) ValidateCreate() error {
+func (c *Cluster) ValidateCreate(ctx context.Context, obj runtime.Object) (warnings admission.Warnings, err error) {
 	clusterlog.Info("validate create", "name", c.Name)
 	// TODO(user): fill in your validation logic upon object creation.
-	return nil
+	return
 }
 
 // ValidateUpdate implements webhook.Validator so a webhook will be registered for the type
-func (c *Cluster) ValidateUpdate(old runtime.Object) error {
+func (c *Cluster) ValidateUpdate(ctx context.Context, oldObj, newObj runtime.Object) (warnings admission.Warnings, err error) {
 	// TODO(user): fill in your validation logic upon object update.
-	return nil
+	return
 }
 
 // ValidateDelete implements webhook.Validator so a webhook will be registered for the type
-func (c *Cluster) ValidateDelete() error {
+func (c *Cluster) ValidateDelete(ctx context.Context, obj runtime.Object) (warnings admission.Warnings, err error) {
 	clusterlog.Info("validate delete", "name", c.Name)
 	// TODO(user): fill in your validation logic upon object deletion.
-	return nil
+	return
 }

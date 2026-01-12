@@ -1,58 +1,64 @@
+123123123
 English | [简体中文](./README_CN.md)
 
 # KubeProber
 
-###  [Home](https://k.erda.cloud) | [Document](https://docs.erda.cloud/latest/manual/eco-tools/kubeprober/guides/introduction.html) | [RoadMap](./docs/roadmap.md)
+### [Home](https://k.erda.cloud) | [Docs](https://docs.erda.cloud/latest/manual/eco-tools/kubeprober/guides/introduction.html) | [Roadmap](./docs/roadmap.md)
 
 ## Demo
 ![Screenshot](https://static.erda.cloud/images/kc-en.gif)
 
 ## What is KubeProber?
-KubeProber is a diagnostic tool designed for large-scale Kubernetes clusters. It is used to perform diagnostic items in the kubernetes cluster to prove that the functions of the cluster are normal,  KubeProber has the following characteristics:
+KubeProber is a diagnostic tool built for large-scale Kubernetes clusters. It runs automated probes to confirm cluster health and surface issues before your users see them.
 
-* **Large-scale clusters support** Supports multi-cluster management, supports configuring the relationship between clusters and diagnostic items on the management side and viewing the diagnostic results of all clusters in a unified manner;
-* **Cloud Native** The core logic is implemented by [operator](https://kubernetes.io/docs/concepts/extend-kubernetes/operator/), providing complete Kubernetes API compatibility;
-* **Extensible** Support user-defined diagnostic items
+* **Large-scale ready**: Manage many clusters, configure which probes run where, and view results across all clusters in one place.
+* **Cloud native**: Implemented as a Kubernetes [operator](https://kubernetes.io/docs/concepts/extend-kubernetes/operator/) with full API compatibility.
+* **Extensible**: Write and ship your own diagnostic probes.
 
-Different from the monitoring system, KubeProber proves the functions of the cluster are normal from the perspective of diagnostic. Monitoring is a forward link and cannot cover all scenarios in the system. The monitoring data of each environment in the system is normal and cannot prove the system is 100% normal, so a tool is needed to prove the availability of the system from the reverse, and fundamentally to discover unavailable points in the cluster before users, such as:
-* Whether all nodes in the set can be scheduled, whether there are special taints, etc;
-* Whether the pod can be normally created, destroyed, and verified the entire link from kubernetes, kubelet to docker;
-* Create a service and test unicom to verify whether the kube-proxy link is normal;
-* Resolve an internal or external domain name to verify whether CoreDNS is working properly;
-* Visit an ingress domain name to verify whether the ingress component in the cluster is working properly;
-* Create and delete a namespace to verify whether the related webhook is working properly;
-* Perform operations such as put/get/delete on Etcd to verify whether Etcd is running normally;
-* Verify the normal operation of MySQL through the operation of mysql-client;
-* Simulate users to log in and operate the business system to verify whether the main business process is frequent;
-* Check whether the certificates of each environment have expired;
-* Expiration check of cloud resources;
-* ... more!
+Monitoring shows you live metrics, but it cannot prove every part of a system works. KubeProber validates functionality from the outside in so you can find breakage early. Typical checks include:
+
+* Ensure nodes are schedulable and free of unexpected taints.
+* Create and delete pods to validate the full Kubernetes–kubelet–container runtime path.
+* Create a service and test connectivity to confirm kube-proxy is working.
+* Resolve internal and external domains to verify CoreDNS health.
+* Reach an ingress hostname to confirm the ingress stack works end to end.
+* Create and delete namespaces to verify related webhooks.
+* Run put/get/delete against etcd.
+* Exercise MySQL through `mysql-client`.
+* Simulate user login and business flows to catch broken critical paths.
+* Check for expired certificates and cloud resources.
+* …and more.
 
 ## Architecture
 ![Kubeprober Architecture](./docs/assets/architecture.jpg)
 
 ### probe-master
 
-The operator running on the management cluster. This operator maintains two CRDs, one is Cluster, which is used to manage the managed cluster, and the other is Probe, which is used to manage the built-in and user-written diagnostic items, probe-master Through watch these two CRDs, the latest diagnostic configuration is pushed to the managed cluster, and probe-master provides an interface for viewing the diagnosis results of the managed cluster.
+Runs in the management cluster. It maintains two CRDs: `Cluster` (the managed clusters) and `Probe` (built-in and custom probes). It watches both, pushes the latest probe configs to managed clusters, and exposes an API to view their diagnostic results.
 
 ### probe-agent
 
-The operator running on the managed cluster. This operator maintains two CRDs. One is a Probe that is exactly the same as the probe-master. The probe-agent executes the cluster’s diagnostic items according to the definition of the probe. The other is ProbeStatus for Record the diagnosis results of each Probe. Users can view the diagnosis results of the cluster through kubectl get probestatus in the managed cluster.
+Runs in each managed cluster. It shares the `Probe` CRD definition with the master, executes probes, and records results in the `ProbeStatus` CRD. View results with `kubectl get probestatus` in the managed cluster.
+
 ## Getting started
-Get start with this [doc](https://docs.erda.cloud/latest/manual/eco-tools/kubeprober/guides/install.html).
+Follow the [installation guide](https://docs.erda.cloud/latest/manual/eco-tools/kubeprober/guides/install.html).
+
 ## To start developing kubeprober
-You can run and build probe-master and probe-agent locally. please make sure that ~/.kube/config can access the kubernetes cluster.
-### install crd && webhook resources
+You can run and build probe-master and probe-agent locally. Ensure `~/.kube/config` points to a reachable Kubernetes cluster.
+
+### Install CRDs and webhook resources
 ```
 make dev
 ```
-### run probe-master
+
+### Run probe-master
 ```
 APP=probe-master make run
 ```
-### run probe-tunnel
+
+### Run probe-tunnel
 ```
-# export env get from the create cluster crd
+# export env from the Cluster CRD you created
 export PROBE_MASTER_ADDR="http://127.0.0.1:8088"
 export CLUSTER_NAME="moon"
 export SECRET_KEY="a944499f-97f3-4986-89fa-bc7dfc7e009a" 
@@ -60,25 +66,28 @@ export SECRET_KEY="a944499f-97f3-4986-89fa-bc7dfc7e009a"
 # run probe-agent
 APP=probe-tunnel make run
 ```
-### run probe-agent
+
+### Run probe-agent
 ```
 APP=probe-agent make run
 ```
-probe-agent parameters precedence order and format
+
+Probe-agent parameter precedence:
 ```
-# precedence order and format, each item takes precedence over the item below it, (e.g --cluster-name)
+# Each row takes precedence over the row below it (e.g., --cluster-name)
 flag       --cluster-name
 env          CLUSTER_NAME
 config       cluster_name
 default
 ```
 
-### build binary file
+### Build binaries
 ```
 APP=probe-master make build
 APP=probe-agent make build
 ```
-### build image
+
+### Build images
 ```
 # build with default version: latest
 # output image format: kubeprober/probe-master:latest
@@ -97,11 +106,12 @@ APP=probe-agent make docker-push
 # build & push
 APP=probe-agent make docker-build-push
 ```
+
 ### Write your prober
 [custom probes](./probers/README.md)
 
 ## Contributing
-Contributions are always welcomed. Please refer to [Contributing to KubeProber](CONTRIBUTING.md) for details.
+Contributions are welcome. See [Contributing to KubeProber](CONTRIBUTING.md) for details.
 
 ## Contact Us
 If you have any questions, please feel free to contact us.

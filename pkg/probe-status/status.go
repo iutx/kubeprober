@@ -15,6 +15,7 @@ package probe_status
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io/ioutil"
@@ -23,7 +24,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/cenkalti/backoff"
+	"github.com/cenkalti/backoff/v5"
 	"github.com/sirupsen/logrus"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
@@ -93,25 +94,24 @@ func sendProbeStatus(ps kubeproberv1.ReportProbeStatusSpec, info ProbeStatusRepo
 
 	req.Header.Set("Content-Type", "application/json")
 
-	bf := backoff.NewExponentialBackOff()
-	bf.MaxElapsedTime = maxReportTime
-
 	client := &http.Client{}
 	var resp *http.Response
-	err = backoff.Retry(func() error {
+	operation := func() (string, error) {
 		var err error
 		resp, err = client.Do(req)
 		if err != nil {
-			return err
+			return "", err
 		}
 		// retry on status codes that do not return a 200 or 400
 		if !(resp.StatusCode == http.StatusOK || resp.StatusCode == http.StatusBadRequest) {
 			err := fmt.Errorf("bad response status code from report url, status:%v, report url:%s", resp.StatusCode, info.ProbeStatusReportUrl)
 			logrus.Errorf(err.Error())
-			return err
+			return "", err
 		}
-		return nil
-	}, bf)
+		return "done", nil
+	}
+
+	_, err = backoff.Retry(context.TODO(), operation, backoff.WithMaxElapsedTime(maxReportTime))
 	if err != nil {
 		logrus.Errorf("send probe status failed, error:%v", err)
 		return err

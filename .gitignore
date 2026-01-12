@@ -40,3 +40,5 @@ go.sum
 # for local debug
 /.env
 /.env.*
+
+.cache
